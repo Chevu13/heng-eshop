@@ -14,13 +14,14 @@ function transport() {
 
 /** Šalje mejl kupcu. Baca grešku ako SMTP nije podešen ili slanje ne uspe. */
 export async function sendMail(msg: {
-  to: string; subject: string; text: string;
+  to: string; subject: string; text: string; html?: string; replyTo?: string;
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
 }): Promise<void> {
   if (!isEmailConfigured) throw new Error('SMTP nije konfigurisan.');
   await transport().sendMail({
-    from: process.env.SMTP_FROM || process.env.SMTP_USER,
     ...msg,
+    from: process.env.SMTP_FROM || process.env.SMTP_USER,
+    replyTo: msg.replyTo || process.env.SMTP_FROM || process.env.SMTP_USER,
   });
 }
 

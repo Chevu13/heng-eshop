@@ -142,7 +142,10 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
 
         <div className="space-y-8">
           <Card>
-            <h2 className="mb-5 font-display text-[18px]" style={{ fontWeight: 600 }}>Faktura</h2>
+            <h2 className="mb-1 font-display text-[18px]" style={{ fontWeight: 600 }}>Fiskalni račun</h2>
+            <p className="mb-5 font-body text-[12px] text-ink/55">
+              Šalje se kupcu u prilogu mejla kada status pređe u „Poslata”.
+            </p>
             <InvoicePanel
               orderId={order.id}
               email={order.email}
@@ -156,6 +159,11 @@ export default async function AdminOrderPage({ params }: { params: { id: string 
               id={order.id}
               status={order.status}
               internalNote={order.internal_note}
+              trackingNumber={order.tracking_number ?? null}
+              hasInvoice={Boolean(order.invoice_path)}
+              receivedMailAt={order.received_mail_sent_at ?? null}
+              confirmedMailAt={order.confirmed_mail_sent_at ?? null}
+              shippedMailAt={order.shipped_mail_sent_at ?? null}
             />
           </Card>
         </div>

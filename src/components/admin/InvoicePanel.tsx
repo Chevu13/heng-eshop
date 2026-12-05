@@ -17,13 +17,13 @@ export function InvoicePanel({ orderId, email, path, sentAt }: {
   }
 
   const uploadForm = (
-    <FormShell action={(fd) => uploadInvoice(orderId, fd)} submitLabel="Otpremi fakturu">
-      <label className="field-label" htmlFor="invoice">PDF fakture</label>
+    <FormShell action={(fd) => uploadInvoice(orderId, fd)} submitLabel="Otpremi račun">
+      <label className="field-label" htmlFor="invoice">PDF fiskalnog računa</label>
       <input id="invoice" name="invoice" type="file" accept="application/pdf" required className="field cursor-pointer" />
       <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-sm border border-ink/12 p-3">
-        <input type="checkbox" name="send" defaultChecked className="mt-1 accent-[color:var(--color-maroon)]" />
+        <input type="checkbox" name="send" className="mt-1 accent-[color:var(--color-maroon)]" />
         <span className="font-body text-[13px]">
-          Odmah pošalji kupcu na <span className="break-all text-ink/60">{email}</span>
+          Pošalji odmah, odvojeno od mejla o slanju, na <span className="break-all text-ink/60">{email}</span>
         </span>
       </label>
     </FormShell>
@@ -34,9 +34,9 @@ export function InvoicePanel({ orderId, email, path, sentAt }: {
   return (
     <div className="space-y-5">
       <div className="rounded-sm border border-ink/12 p-4">
-        <p className="font-body text-[14px]">Faktura je otpremljena.</p>
+        <p className="font-body text-[14px]">Fiskalni račun je otpremljen.</p>
         <p className="mt-1 font-body text-[12px] text-ink/55">
-          {sentAt ? `Poslata kupcu ${formatDate(sentAt)}.` : 'Još nije poslata kupcu.'}
+          {sentAt ? `Poslat kupcu ${formatDate(sentAt)}.` : 'Još nije poslat kupcu.'}
         </p>
         <div className="mt-4 flex flex-wrap items-center gap-5">
           <button onClick={open} className="link-gold font-body text-[11px] uppercase tracking-eyebrow text-ink/60">
@@ -50,7 +50,7 @@ export function InvoicePanel({ orderId, email, path, sentAt }: {
           </button>
           <ActionButton
             action={() => removeInvoice(orderId)} label="Ukloni" tone="link"
-            confirm="Ukloniti fakturu sa porudžbine?"
+            confirm="Ukloniti fiskalni račun sa porudžbine?"
           />
         </div>
       </div>
@@ -59,7 +59,7 @@ export function InvoicePanel({ orderId, email, path, sentAt }: {
         action={() => sendInvoice(orderId)}
         label={sentAt ? 'Pošalji ponovo' : 'Pošalji kupcu'}
         tone="primary" pendingLabel="Slanje…"
-        confirm={`Poslati fakturu na ${email}?`}
+        confirm={`Poslati fiskalni račun na ${email}?`}
       />
 
       {replacing && uploadForm}

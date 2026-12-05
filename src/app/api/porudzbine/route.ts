@@ -6,6 +6,7 @@ import { createAdminSupabase } from '@/lib/supabase/server';
 import { getSettings } from '@/lib/data/repository';
 import { orderReference, formatRsd } from '@/lib/format';
 import { notify } from '@/lib/mail';
+import { sendReceivedMail } from '@/lib/order-mails';
 import { sanitize } from '@/lib/validation';
 
 export const runtime = 'nodejs';
@@ -135,6 +136,8 @@ export async function POST(request: Request) {
     console.error('[porudzbine] upis stavki nije uspeo', itemsError);
     return NextResponse.json({ error: 'Porudžbina nije sačuvana. Pokušajte ponovo.' }, { status: 500 });
   }
+
+  await sendReceivedMail(sb, order.id);
 
   await notify(
     `Nova porudžbina ${order.reference}`,

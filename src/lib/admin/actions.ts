@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { requireAdmin } from '@/lib/auth';
 import { createAdminSupabase, createServerSupabase } from '@/lib/supabase/server';
 import { sendMail } from '@/lib/mail';
+import { sendConfirmedMail, sendShippedMail } from '@/lib/order-mails';
 import { isEmailConfigured, SITE_URL } from '@/lib/env';
 import { sanitize, mediaType, MAX_UPLOAD_BYTES } from '@/lib/validation';
 import { slugify } from '@/lib/format';
@@ -433,15 +434,68 @@ export async function updateOrder(id: string, fd: FormData): Promise<ActionResul
   const allowed = ['nova', 'potvrdjena', 'u_pripremi', 'poslata', 'zavrsena', 'otkazana'];
   if (!allowed.includes(status)) return FAIL('Nepoznat status.');
 
-  const { error } = await sb
-    .from('orders')
-    .update({ status, internal_note: str(fd, 'internal_note', 2000) })
-    .eq('id', id);
-  if (error) return FAIL('Porudžbina nije ažurirana.');
+  const { data: current } = await sb.from('orders').select('*').eq('id', id).maybeSingle();
+  if (!current) return FAIL('Porudžbina nije pronađena.');
+
+  const notifyCustomer = bool(fd, 'notify_customer');
+  const tracking = str(fd, 'tracking_number', 60);
+  const hasMailColumns = 'shipped_mail_sent_at' in current;
+  const update: Record<string, unknown> = { status, internal_note: str(fd, 'internal_note', 2000) };
+  if (hasMailColumns && tracking !== null) update.tracking_number = tracking;
+
+  const MIGRACIJA = 'Pokrenite migraciju 0007_order_emails.sql u Supabase SQL Editor-u.';
+  let mailNote = '';
+
+  // ---- 03 Poslata: broj pošiljke + fiskalni račun su obavezni, mejl ide pre promene statusa.
+  if (status === 'poslata' && notifyCustomer && !current.shipped_mail_sent_at) {
+    if (!hasMailColumns) return FAIL(`Nedostaje polje za broj pošiljke. ${MIGRACIJA}`);
+    if (!tracking) return FAIL('Unesite broj pošiljke pre slanja mejla.');
+    if (!current.invoice_path) return FAIL('Otpremite fiskalni račun (PDF) pre slanja mejla.');
+    if (!isEmailConfigured) return FAIL('Slanje mejlova nije podešeno (SMTP). Status nije promenjen.');
+
+    const storage = createAdminSupabase();
+    if (!storage) return FAIL('Nedostaje SUPABASE_SERVICE_ROLE_KEY na serveru.');
+    const { data: blob, error: dlErr } = await storage.storage.from('heng-uploads').download(current.invoice_path);
+    if (dlErr || !blob) return FAIL('Fiskalni račun nije pronađen u skladištu. Otpremite ga ponovo.');
+
+    try {
+      await sendShippedMail(current, tracking, Buffer.from(await blob.arrayBuffer()));
+    } catch (err) {
+      console.error('[mail 03] slanje nije uspelo', err);
+      return FAIL('Mejl nije poslat, status nije promenjen. Proverite SMTP podešavanja.');
+    }
+    const now = new Date().toISOString();
+    update.shipped_mail_sent_at = now;
+    update.invoice_sent_at = now;
+    mailNote = ` Kupcu je poslat mejl sa brojem pošiljke i fiskalnim računom (${current.email}).`;
+  }
+
+  // ---- 02 Potvrđena
+  if (status === 'potvrdjena' && notifyCustomer && !current.confirmed_mail_sent_at) {
+    if (!isEmailConfigured) {
+      mailNote = ' Mejl kupcu nije poslat jer slanje nije podešeno (SMTP).';
+    } else {
+      try {
+        await sendConfirmedMail(current);
+      } catch (err) {
+        console.error('[mail 02] slanje nije uspelo', err);
+        return FAIL('Mejl nije poslat, status nije promenjen. Proverite SMTP podešavanja.');
+      }
+      if (hasMailColumns) update.confirmed_mail_sent_at = new Date().toISOString();
+      mailNote = ` Kupcu je poslat mejl o potvrdi (${current.email}).`;
+    }
+  }
+
+  const { error } = await sb.from('orders').update(update).eq('id', id);
+  if (error) {
+    return FAIL(mailNote
+      ? `Mejl je poslat, ali porudžbina nije ažurirana. Promenite status ručno.${hasMailColumns ? '' : ` ${MIGRACIJA}`}`
+      : 'Porudžbina nije ažurirana.');
+  }
 
   revalidatePath('/admin/porudzbine');
   revalidatePath(`/admin/porudzbine/${id}`);
-  return OK('Porudžbina je ažurirana.');
+  return OK(`Porudžbina je ažurirana.${mailNote}`);
 }
 
 // ==================== FAKTURE ====================

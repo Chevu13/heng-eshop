@@ -112,6 +112,10 @@ export interface Order {
   company_name?: string | null;
   company_pib?: string | null;
   company_address?: string | null;
+  tracking_number?: string | null;
+  received_mail_sent_at?: string | null;
+  confirmed_mail_sent_at?: string | null;
+  shipped_mail_sent_at?: string | null;
   created_at: string;
   items?: OrderItem[];
 }
